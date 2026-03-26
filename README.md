@@ -2,7 +2,7 @@
 
 A Go port of **Sungorus 1.4** by Pablo Vazquez.
 
-Sungorus is a chess engine written by Pablo Vazquez in 2013. The original is written in C and is known for being compact, readable, and strong for its size.
+Sungorus is a chess engine written by Pablo Vazquez in 2009. The original is written in C and is known for being compact, readable, and strong for its size.
 
 The search, evaluation, and overall structure follow the original as closely as possible. Nothing here attempts to redesign or extend the engine. It is simply a translation to Go.
 
