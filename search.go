@@ -66,7 +66,7 @@ var (
 	timeLimit   int64  // allocated move time in ms (-1 = unlimited)
 	pondering   bool   // true while in ponder mode (ignore clock)
 	rootDepth   int    // current iterative deepening depth
-	nodes       int64  // total nodes searched (atomic)
+	nodes       int64  // total nodes searched (search-goroutine only; no atomic needed)
 	abortFlag   int32  // set to 1 atomically to stop the search
 	searchStart int64  // Unix ms at the start of think()
 )
@@ -77,7 +77,7 @@ var (
 func think(p *Pos, maxDepth int) {
 	clearHistory()
 	ttDate = (ttDate + 1) & 255
-	atomic.StoreInt64(&nodes, 0)
+	nodes = 0
 	atomic.StoreInt32(&abortFlag, 0)
 	searchStart = time.Now().UnixMilli()
 
@@ -118,7 +118,7 @@ func search(p *Pos, ply, alpha, beta, depth int, pv []int) int {
 		return quiesce(p, ply, alpha, beta, pv)
 	}
 
-	atomic.AddInt64(&nodes, 1)
+	nodes++
 	checkTime()
 	if atomic.LoadInt32(&abortFlag) != 0 {
 		return 0
@@ -192,7 +192,7 @@ func search(p *Pos, ply, alpha, beta, depth int, pv []int) int {
 			score = -search(p, ply+1, -beta, -alpha, newDepth, childPv[:])
 		} else {
 			score = -search(p, ply+1, -alpha-1, -alpha, newDepth, childPv[:])
-			if atomic.LoadInt32(&abortFlag) == 0 && score > alpha && score < beta {
+			if score > alpha && score < beta {
 				score = -search(p, ply+1, -beta, -alpha, newDepth, childPv[:])
 			}
 		}
@@ -247,7 +247,7 @@ func search(p *Pos, ply, alpha, beta, depth int, pv []int) int {
 // The "stand-pat" score is evaluate(). If it already exceeds beta,
 // we assume we can stand pat (decline all captures) and cut off.
 func quiesce(p *Pos, ply, alpha, beta int, pv []int) int {
-	atomic.AddInt64(&nodes, 1)
+	nodes++
 	checkTime()
 	if atomic.LoadInt32(&abortFlag) != 0 {
 		return 0
@@ -331,9 +331,8 @@ func reportInfo(score int, pv []int) {
 		scoreType = "cp"
 	}
 	elapsed := time.Now().UnixMilli() - searchStart
-	n       := atomic.LoadInt64(&nodes)
 	fmt.Printf("info depth %d time %d nodes %d score %s %d pv %s\n",
-		rootDepth, elapsed, n, scoreType, score, pvString(pv))
+		rootDepth, elapsed, nodes, scoreType, score, pvString(pv))
 }
 
 // checkTime is called periodically (every 4096 nodes) to see whether
@@ -341,8 +340,7 @@ func reportInfo(score int, pv []int) {
 // search unwinds cleanly.  Skipped during depth-1 searches (the
 // engine must always return at least one move) and when pondering.
 func checkTime() {
-	n := atomic.LoadInt64(&nodes)
-	if n&4095 != 0 || rootDepth == 1 {
+	if nodes&4095 != 0 || rootDepth == 1 {
 		return
 	}
 	if !pondering && timeLimit >= 0 {

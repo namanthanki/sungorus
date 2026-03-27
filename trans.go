@@ -109,9 +109,10 @@ func clearTT() {
 // Even when the score cannot be used for an immediate cutoff, the
 // move hint is still returned so the search can try it first.
 func probeTT(key uint64, move *int, score *int, alpha, beta, depth, ply int) bool {
-	base := int(key) & ttMask
-	for i := 0; i < 4; i++ {
-		e := &tt[base+i]
+	base   := int(key) & ttMask
+	bucket := tt[base : base+4]
+	for i := range bucket {
+		e := &bucket[i]
 		if e.key != key {
 			continue
 		}
@@ -151,11 +152,12 @@ func storeTT(key uint64, move, score, bound, depth, ply int) {
 	}
 
 	base    := int(key) & ttMask
+	bucket  := tt[base : base+4]
 	var replace *Entry
 	oldest  := -1
 
-	for i := 0; i < 4; i++ {
-		e := &tt[base+i]
+	for i := range bucket {
+		e := &bucket[i]
 		if e.key == key {
 			// Reuse the existing slot; preserve the move if we have none.
 			if move == 0 {
@@ -172,7 +174,7 @@ func storeTT(key uint64, move, score, bound, depth, ply int) {
 		}
 	}
 	if replace == nil {
-		replace = &tt[base]
+		replace = &bucket[0]
 	}
 
 	replace.key   = key

@@ -211,15 +211,18 @@ func scoreQuiet(m *MovePicker) {
 // sort for one element: O(n) per call, O(n^2) total, acceptable for
 // small move lists.
 func (m *MovePicker) pickBest() int {
-	for i := m.end - 1; i > m.cur; i-- {
-		if m.value[i] > m.value[i-1] {
-			m.value[i], m.value[i-1] = m.value[i-1], m.value[i]
-			m.move[i], m.move[i-1]   = m.move[i-1], m.move[i]
+	// Pre-slice so the compiler can prove i and i-1 are always in-bounds,
+	// eliminating the bounds checks on all four array accesses per iteration.
+	v  := m.value[m.cur : m.end]
+	mv := m.move[m.cur : m.end]
+	for i := len(v) - 1; i > 0; i-- {
+		if v[i] > v[i-1] {
+			v[i], v[i-1]   = v[i-1], v[i]
+			mv[i], mv[i-1] = mv[i-1], mv[i]
 		}
 	}
-	result := m.move[m.cur]
 	m.cur++
-	return result
+	return mv[0]
 }
 
 // isBadCapture returns true if a capture loses material after the
